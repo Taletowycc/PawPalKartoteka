@@ -1,0 +1,6 @@
+.idea/
+*.iml
+out/
+*.class
+dnevnik_aktivnosti.log
+izvjestaj_pawpal.txt
