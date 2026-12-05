@@ -9,7 +9,7 @@ public class KartotekaGUI extends JFrame {
 
     private PasDAO pasDAO;
 
-    // Polja za unos
+    // Unos polja
     private JTextField txtIme = new JTextField();
     private JTextField txtDob = new JTextField();
     private JTextField txtPasmina = new JTextField();
@@ -20,6 +20,9 @@ public class KartotekaGUI extends JFrame {
     private DefaultTableModel tableModel;
     private JTable tabela;
 
+    // ID trenutno odabranog psa
+    private String odabraniId = null;
+
     public KartotekaGUI(PasDAO pasDAO) {
         this.pasDAO = pasDAO;
 
@@ -29,7 +32,7 @@ public class KartotekaGUI extends JFrame {
         setLocationRelativeTo(null);
         setLayout(new BorderLayout(10, 10));
 
-        // 1. GORNJI DIO: Forma za unos podataka
+        // Forma za unos podataka
         JPanel formaPanel = new JPanel(new GridLayout(5, 2, 8, 6));
         formaPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 5, 10));
 
@@ -48,17 +51,24 @@ public class KartotekaGUI extends JFrame {
         formaPanel.add(new JLabel("Veličina:"));
         formaPanel.add(cmbVelicina);
 
-        // 2. DUGMAD
+        // DUGMAD
         JPanel dugmadPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 8));
         JButton btnUpisi = new JButton("Upiši psa");
+        JButton btnAzuriraj = new JButton("Ažuriraj");
+        JButton btnBrisi = new JButton("Briši");
+        JButton btnUdomi = new JButton("Udomi psa");
+
         dugmadPanel.add(btnUpisi);
+        dugmadPanel.add(btnAzuriraj);
+        dugmadPanel.add(btnBrisi);
+        dugmadPanel.add(btnUdomi);
 
         JPanel gornjiPanel = new JPanel(new BorderLayout());
         gornjiPanel.add(formaPanel, BorderLayout.CENTER);
         gornjiPanel.add(dugmadPanel, BorderLayout.SOUTH);
         add(gornjiPanel, BorderLayout.NORTH);
 
-        // 3. CENTRALNI DIO: Tabela sa svim psima
+        // Tabela sa svim psima
         String[] kolone = {"ID", "Ime", "Dob", "Pasmina", "Status", "Veličina"};
         tableModel = new DefaultTableModel(kolone, 0) {
             @Override
@@ -70,8 +80,23 @@ public class KartotekaGUI extends JFrame {
         tabela.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         add(new JScrollPane(tabela), BorderLayout.CENTER);
 
-        // Akcija za upis psa
+        tabela.getSelectionModel().addListSelectionListener(e -> {
+            int red = tabela.getSelectedRow();
+            if (red != -1) {
+                odabraniId = tableModel.getValueAt(red, 0).toString();
+                txtIme.setText(tableModel.getValueAt(red, 1).toString());
+                txtDob.setText(tableModel.getValueAt(red, 2).toString());
+                txtPasmina.setText(tableModel.getValueAt(red, 3).toString());
+                cmbStatus.setSelectedItem(tableModel.getValueAt(red, 4).toString());
+                cmbVelicina.setSelectedItem(tableModel.getValueAt(red, 5).toString());
+            }
+        });
+
+        // Akcije za dugmad
         btnUpisi.addActionListener(e -> upisiPsa());
+        btnAzuriraj.addActionListener(e -> azurirajPsa());
+        btnBrisi.addActionListener(e -> brisiPsa());
+        btnUdomi.addActionListener(e -> udomiPsa());
 
         osvjeziTabelu();
     }
@@ -93,6 +118,7 @@ public class KartotekaGUI extends JFrame {
     }
 
     private void ocistiPolja() {
+        odabraniId = null;
         txtIme.setText("");
         txtDob.setText("");
         txtPasmina.setText("");
@@ -120,6 +146,80 @@ public class KartotekaGUI extends JFrame {
             ocistiPolja();
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "Dob mora biti broj!");
+        }
+    }
+
+    private void azurirajPsa() {
+        if (odabraniId == null) {
+            JOptionPane.showMessageDialog(this, "Prvo odaberite redak u tablici!");
+            return;
+        }
+
+        String ime = txtIme.getText().trim();
+        String dobTekst = txtDob.getText().trim();
+        String pasmina = txtPasmina.getText().trim();
+        String status = cmbStatus.getSelectedItem().toString();
+        String velicina = cmbVelicina.getSelectedItem().toString();
+
+        if (ime.isEmpty() || dobTekst.isEmpty() || pasmina.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Molimo popunite sva polja!");
+            return;
+        }
+
+        try {
+            int dob = Integer.parseInt(dobTekst);
+            pasDAO.azurirajPsa(odabraniId, ime, dob, pasmina, status, velicina);
+            osvjeziTabelu();
+            ocistiPolja();
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Dob mora biti broj!");
+        }
+    }
+
+    private void brisiPsa() {
+        int red = tabela.getSelectedRow();
+        if (red == -1) {
+            JOptionPane.showMessageDialog(this, "Prvo odaberite redak u tablici!");
+            return;
+        }
+
+        String id = tableModel.getValueAt(red, 0).toString();
+
+        int potvrda = JOptionPane.showConfirmDialog(
+                this,
+                "Jeste li sigurni da želite izbrisati ovaj karton?",
+                "Brisanje kartona",
+                JOptionPane.YES_NO_OPTION
+        );
+
+        if (potvrda == JOptionPane.YES_OPTION) {
+            pasDAO.obrisiPsa(id);
+            osvjeziTabelu();
+            ocistiPolja();
+        }
+    }
+
+    private void udomiPsa() {
+        int red = tabela.getSelectedRow();
+        if (red == -1) {
+            JOptionPane.showMessageDialog(this, "Prvo odaberite psa u tablici!");
+            return;
+        }
+
+        String id = tableModel.getValueAt(red, 0).toString();
+        String ime = tableModel.getValueAt(red, 1).toString();
+
+        int potvrda = JOptionPane.showConfirmDialog(
+                this,
+                "Potvrđujete li udomljenje psa " + ime + "?",
+                "Udomljavanje",
+                JOptionPane.YES_NO_OPTION
+        );
+
+        if (potvrda == JOptionPane.YES_OPTION) {
+            pasDAO.udomiPsa(id);
+            osvjeziTabelu();
+            ocistiPolja();
         }
     }
 }
