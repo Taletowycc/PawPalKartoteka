@@ -3,24 +3,22 @@ import org.bson.Document;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.io.FileWriter;
+import java.io.IOException;
 import java.util.List;
 
 public class KartotekaGUI extends JFrame {
 
     private PasDAO pasDAO;
 
-    // Unos polja
     private JTextField txtIme = new JTextField();
     private JTextField txtDob = new JTextField();
     private JTextField txtPasmina = new JTextField();
     private JComboBox<String> cmbStatus = new JComboBox<>(new String[]{"U skloništu", "Udomljen", "Na liječenju"});
     private JComboBox<String> cmbVelicina = new JComboBox<>(new String[]{"Mali", "Srednji", "Veliki"});
 
-    // Tabela
     private DefaultTableModel tableModel;
     private JTable tabela;
-
-    // ID trenutno odabranog psa
     private String odabraniId = null;
 
     public KartotekaGUI(PasDAO pasDAO) {
@@ -32,7 +30,6 @@ public class KartotekaGUI extends JFrame {
         setLocationRelativeTo(null);
         setLayout(new BorderLayout(10, 10));
 
-        // Forma za unos podataka
         JPanel formaPanel = new JPanel(new GridLayout(5, 2, 8, 6));
         formaPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 5, 10));
 
@@ -51,24 +48,24 @@ public class KartotekaGUI extends JFrame {
         formaPanel.add(new JLabel("Veličina:"));
         formaPanel.add(cmbVelicina);
 
-        // DUGMAD
         JPanel dugmadPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 8));
         JButton btnUpisi = new JButton("Upiši psa");
         JButton btnAzuriraj = new JButton("Ažuriraj");
         JButton btnBrisi = new JButton("Briši");
         JButton btnUdomi = new JButton("Udomi psa");
+        JButton btnExport = new JButton("Export");
 
         dugmadPanel.add(btnUpisi);
         dugmadPanel.add(btnAzuriraj);
         dugmadPanel.add(btnBrisi);
         dugmadPanel.add(btnUdomi);
+        dugmadPanel.add(btnExport);
 
         JPanel gornjiPanel = new JPanel(new BorderLayout());
         gornjiPanel.add(formaPanel, BorderLayout.CENTER);
         gornjiPanel.add(dugmadPanel, BorderLayout.SOUTH);
         add(gornjiPanel, BorderLayout.NORTH);
 
-        // Tabela sa svim psima
         String[] kolone = {"ID", "Ime", "Dob", "Pasmina", "Status", "Veličina"};
         tableModel = new DefaultTableModel(kolone, 0) {
             @Override
@@ -92,11 +89,11 @@ public class KartotekaGUI extends JFrame {
             }
         });
 
-        // Akcije za dugmad
         btnUpisi.addActionListener(e -> upisiPsa());
         btnAzuriraj.addActionListener(e -> azurirajPsa());
         btnBrisi.addActionListener(e -> brisiPsa());
         btnUdomi.addActionListener(e -> udomiPsa());
+        btnExport.addActionListener(e -> exportujIzvjestaj());
 
         osvjeziTabelu();
     }
@@ -184,6 +181,7 @@ public class KartotekaGUI extends JFrame {
         }
 
         String id = tableModel.getValueAt(red, 0).toString();
+        String ime = tableModel.getValueAt(red, 1).toString();
 
         int potvrda = JOptionPane.showConfirmDialog(
                 this,
@@ -193,7 +191,7 @@ public class KartotekaGUI extends JFrame {
         );
 
         if (potvrda == JOptionPane.YES_OPTION) {
-            pasDAO.obrisiPsa(id);
+            pasDAO.obrisiPsa(id, ime);
             osvjeziTabelu();
             ocistiPolja();
         }
@@ -217,9 +215,51 @@ public class KartotekaGUI extends JFrame {
         );
 
         if (potvrda == JOptionPane.YES_OPTION) {
-            pasDAO.udomiPsa(id);
+            pasDAO.udomiPsa(id, ime);
             osvjeziTabelu();
             ocistiPolja();
+        }
+    }
+
+    private void exportujIzvjestaj() {
+        List<Document> psi = pasDAO.dohvatiSvePse();
+
+        int ukupno = psi.size();
+        int uSklonistu = 0;
+        int udomljeni = 0;
+        int naLijecenju = 0;
+
+        int mali = 0;
+        int srednji = 0;
+        int veliki = 0;
+
+        for (Document pas : psi) {
+            String status = pas.getString("status");
+            String velicina = pas.getString("velicina");
+
+            if ("U skloništu".equals(status)) uSklonistu++;
+            else if ("Udomljen".equals(status)) udomljeni++;
+            else if ("Na liječenju".equals(status)) naLijecenju++;
+
+            if ("Mali".equals(velicina)) mali++;
+            else if ("Srednji".equals(velicina)) srednji++;
+            else if ("Veliki".equals(velicina)) veliki++;
+        }
+
+        try (FileWriter writer = new FileWriter("izvjestaj_pawpal.txt")) {
+            writer.write("Ukupno pasa: " + ukupno + "\n");
+            writer.write("U skloništu: " + uSklonistu + "\n");
+            writer.write("Udomljeni: " + udomljeni + "\n");
+            writer.write("Na liječenju: " + naLijecenju + "\n\n");
+
+            writer.write("Po veličini:\n");
+            writer.write("Mali: " + mali + "\n");
+            writer.write("Srednji: " + srednji + "\n");
+            writer.write("Veliki: " + veliki + "\n");
+
+            JOptionPane.showMessageDialog(this, "Izvještaj je sačuvan u datoteku: izvjestaj_pawpal.txt");
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this, "Greška pri izvozu izvještaja: " + e.getMessage());
         }
     }
 }
